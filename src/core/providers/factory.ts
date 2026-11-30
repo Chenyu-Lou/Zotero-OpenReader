@@ -59,7 +59,7 @@ export function createProvider(id: ProviderId, settings: Settings, deps: Provide
     // The three sections that speak OpenAI's API (issue #113), each with
     // its own settings: nothing typed for one is ever sent to another
     case 'openai-official':
-      return createOpenAIProvider(settings['openai-official'], { fetch: deps.fetch });
+      return createOpenAIProvider(settings['openai-official'], { fetch: deps.fetch, getWebSocket: deps.getWebSocket });
 
     case 'mimo':
       return createMiMoProvider(settings.mimo, { fetch: deps.fetch });
