@@ -142,4 +142,33 @@ describe('build', () => {
     expect(markup).toMatch(/<vbox[^>]*\sonload="Zotero\.ZoteroTTS\.prefsPane\.onPaneLoad\(document\)"/);
     expect(zip.getEntries().map((e) => e.entryName)).not.toContain('content/preferences-shim.js');
   });
+
+  it('packages the personal add-on with a valid, isolated no-update manifest', () => {
+    // Run in the same suite as the standard build tests: both build scripts
+    // write into build/, so parallel suites would race over that directory.
+    execFileSync('node', ['scripts/build-personal.mjs'], { cwd: root, stdio: 'pipe' });
+    const original = new AdmZip(xpi);
+    const personal = new AdmZip(join(root, 'build', 'Zotero-OpenReader-Personal.xpi'));
+    const originalManifest = JSON.parse(original.getEntry('manifest.json')!.getData().toString('utf8'));
+    const personalManifest = JSON.parse(personal.getEntry('manifest.json')!.getData().toString('utf8'));
+    const zotero = personalManifest.applications.zotero;
+    expect(personalManifest.name).toBe('OpenReader (Personal)');
+    expect(zotero.id).toBe('openreader-personal@local.invalid');
+    expect(zotero.id).not.toBe(originalManifest.applications.zotero.id);
+    expect(zotero.update_url).toBe(
+      'https://raw.githubusercontent.com/Chenyu-Lou/Zotero-OpenReader/refs/heads/feature/openai-realtime/update-personal.json',
+    );
+    expect(zotero.strict_max_version).toMatch(/^\d+\.\*$/);
+    expect(acceptsPlugin('10.0.8', zotero)).toBe(true);
+    expect(originalManifest).toEqual(JSON.parse(readFileSync(join(root, 'addon', 'manifest.json'), 'utf8')));
+    const updates = JSON.parse(readFileSync(join(root, 'update-personal.json'), 'utf8'));
+    expect(updates).toEqual({ addons: { [zotero.id]: { updates: [] } } });
+    // Settings, runtime and the reading-position store stay unchanged.
+    const originalNames = original.getEntries().map(e => e.entryName).sort();
+    expect(personal.getEntries().map(e => e.entryName).sort()).toEqual(originalNames);
+    for (const name of originalNames) {
+      if (name === 'manifest.json') continue;
+      expect(personal.getEntry(name)!.getData().equals(original.getEntry(name)!.getData())).toBe(true);
+    }
+  });
 });
