@@ -1,4 +1,5 @@
 import { createOpenAICompatibleProvider } from './openai-compatible';
+import { createOpenAIRealtimeProvider, isRealtimeModel, type RealtimeDeps } from './openai-realtime';
 import type { TTSProvider } from './types';
 
 /**
@@ -37,8 +38,8 @@ export type OpenAIConfig = {
   voices?: string;
 };
 
-export function createOpenAIProvider(cfg: OpenAIConfig, deps: { fetch: typeof fetch }): TTSProvider {
-  return createOpenAICompatibleProvider(
+export function createOpenAIProvider(cfg: OpenAIConfig, deps: RealtimeDeps): TTSProvider {
+  const legacy = createOpenAICompatibleProvider(
     {
       id: 'openai-official',
       label: 'OpenAI',
@@ -52,4 +53,5 @@ export function createOpenAIProvider(cfg: OpenAIConfig, deps: { fetch: typeof fe
     },
     deps,
   );
+  return isRealtimeModel(cfg.model) ? createOpenAIRealtimeProvider(cfg, deps, legacy) : legacy;
 }
